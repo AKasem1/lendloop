@@ -35,3 +35,39 @@ export const demo = internalMutation({
     return `seeded ${DEMO_TOOLS.length} tools`;
   },
 });
+
+// Dev-only: Demo Neighbor requests every other user's available tools, to exercise Incoming Requests.
+export const demoRequests = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const demo = await ctx.db
+      .query("users")
+      .withIndex("by_clerkId", (q) => q.eq("clerkId", "seed_demo_neighbor"))
+      .unique();
+    if (!demo) return "run seed:demo first";
+    const start = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const tools = await ctx.db
+      .query("tools")
+      .withIndex("by_available", (q) => q.eq("isAvailable", true))
+      .take(100);
+    let created = 0;
+    for (const tool of tools.filter((t) => t.ownerId !== demo._id)) {
+      const existing = await ctx.db
+        .query("loans")
+        .withIndex("by_tool_status", (q) => q.eq("toolId", tool._id).eq("status", "pending"))
+        .take(100);
+      if (existing.some((loan) => loan.borrowerId === demo._id)) continue;
+      await ctx.db.insert("loans", {
+        toolId: tool._id,
+        lenderId: tool.ownerId,
+        borrowerId: demo._id,
+        startDate: start,
+        endDate: end,
+        status: "pending",
+      });
+      created++;
+    }
+    return `created ${created} requests`;
+  },
+});

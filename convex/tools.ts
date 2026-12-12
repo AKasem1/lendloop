@@ -57,6 +57,26 @@ export const listAll = query({
     const owners = new Map<Id<"users">, Doc<"users"> | null>();
     for (const id of new Set(tools.map((t) => t.ownerId))) owners.set(id, await ctx.db.get(id));
 
+    const myPending = new Set(
+      (
+        await ctx.db
+          .query("loans")
+          .withIndex("by_borrower", (q) => q.eq("borrowerId", me._id))
+          .order("desc")
+          .take(LIST_LIMIT)
+      )
+        .filter((loan) => loan.status === "pending")
+        .map((loan) => loan.toolId),
+    );
+    const returnsOn = new Map<Id<"tools">, string>();
+    for (const tool of tools.filter((t) => !t.isAvailable)) {
+      const loan = await ctx.db
+        .query("loans")
+        .withIndex("by_tool_status", (q) => q.eq("toolId", tool._id).eq("status", "approved"))
+        .first();
+      if (loan) returnsOn.set(tool._id, loan.endDate);
+    }
+
     // Only the owner's display name and badge are exposed, never their id or email.
     return tools.map((tool) => {
       const owner = owners.get(tool.ownerId);
@@ -70,6 +90,8 @@ export const listAll = query({
         isMine: tool.ownerId === me._id,
         ownerName: owner?.name ?? "Former neighbor",
         ownerTrusted: owner?.isTrustedLender ?? false,
+        returnsOn: returnsOn.get(tool._id) ?? null,
+        myPendingRequest: myPending.has(tool._id),
       };
     });
   },

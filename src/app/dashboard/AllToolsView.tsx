@@ -5,16 +5,20 @@ import { Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Category } from "../../../convex/lib/validators";
+import { BorrowDialog, type BorrowTarget } from "@/components/BorrowDialog";
 import { CategoryFilter } from "@/components/CategoryFilter";
+import { IncomingPanel } from "@/components/IncomingPanel";
 import { ToolCard } from "@/components/ToolCard";
 import { ToolFormDialog } from "@/components/ToolFormDialog";
 import { Button, EmptyState, ListSkeleton } from "@/components/ui";
+import { formatDate } from "@/lib/format";
 import { CONDITION_LABELS } from "@/lib/labels";
 
 export function AllToolsView() {
   const [category, setCategory] = useState<Category | undefined>();
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
+  const [borrowing, setBorrowing] = useState<BorrowTarget | null>(null);
   const tools = useQuery(api.tools.listAll, { category });
   const create = useMutation(api.tools.create);
 
@@ -45,32 +49,55 @@ export function AllToolsView() {
         </Button>
       </div>
 
-      {visible === undefined ? (
-        <ListSkeleton />
-      ) : visible.length === 0 ? (
-        <EmptyState>{search ? "No tools match your search." : "No tools in this category yet."}</EmptyState>
-      ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((tool) => (
-            <ToolCard
-              key={tool._id}
-              name={tool.name}
-              category={tool.category}
-              isAvailable={tool.isAvailable}
-              trusted={tool.ownerTrusted}
-              meta={
-                <>
-                  <p>{tool.description}</p>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    {CONDITION_LABELS[tool.condition]} condition · {tool.isMine ? "Your listing" : `Lent by ${tool.ownerName}`}
-                  </p>
-                </>
-              }
-            />
-          ))}
-        </ul>
-      )}
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <div>
+          {visible === undefined ? (
+            <ListSkeleton />
+          ) : visible.length === 0 ? (
+            <EmptyState>{search ? "No tools match your search." : "No tools in this category yet."}</EmptyState>
+          ) : (
+            <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {visible.map((tool) => (
+                <ToolCard
+                  key={tool._id}
+                  name={tool.name}
+                  category={tool.category}
+                  isAvailable={tool.isAvailable}
+                  trusted={tool.ownerTrusted}
+                  meta={
+                    <>
+                      {tool.returnsOn && <p>Returns {formatDate(tool.returnsOn)}</p>}
+                      <p className="line-clamp-2">{tool.description}</p>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {CONDITION_LABELS[tool.condition]} condition ·{" "}
+                        {tool.isMine ? "Your listing" : `Lent by ${tool.ownerName}`}
+                      </p>
+                    </>
+                  }
+                >
+                  {!tool.isMine &&
+                    (tool.myPendingRequest ? (
+                      <Button variant="secondary" disabled className="w-full">
+                        Request pending
+                      </Button>
+                    ) : (
+                      <Button
+                        variant={tool.isAvailable ? "primary" : "secondary"}
+                        className="w-full"
+                        onClick={() => setBorrowing(tool)}
+                      >
+                        {tool.isAvailable ? "Request to Borrow" : "Request for Future Date"}
+                      </Button>
+                    ))}
+                </ToolCard>
+              ))}
+            </ul>
+          )}
+        </div>
+        <IncomingPanel />
+      </div>
 
+      <BorrowDialog tool={borrowing} onClose={() => setBorrowing(null)} />
       <ToolFormDialog
         open={creating}
         title="List a tool"
