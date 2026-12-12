@@ -21,18 +21,19 @@ export async function emitLoanEvent(ctx: MutationCtx, loanId: Id<"loans">, event
   const loan = await ctx.db.get(loanId);
   if (!loan) return;
   await addInboxNotification(ctx, loan, event.replace("loan.", "") as "requested" | "approved" | "declined" | "returned");
-  await ctx.scheduler.runAfter(0, internal.notifications.deliver, { loanId, event, attempt: 0 });
+  // Snapshot the name now: the tool may be deleted in this same transaction (listing removal).
+  const toolName = (await ctx.db.get(loan.toolId))?.name ?? "a tool";
+  await ctx.scheduler.runAfter(0, internal.notifications.deliver, { loanId, event, toolName, attempt: 0 });
 }
 
 // Only what the email needs: recipient name/email, the other party's name, tool name and dates.
 export const payloadFor = internalQuery({
-  args: { loanId: v.id("loans"), event: loanEventValidator },
-  handler: async (ctx, { loanId, event }) => {
+  args: { loanId: v.id("loans"), event: loanEventValidator, toolName: v.string() },
+  handler: async (ctx, { loanId, event, toolName }) => {
     const loan = await ctx.db.get(loanId);
     if (!loan) return null;
     const toLender = event === "loan.requested";
-    const [tool, recipient, other] = await Promise.all([
-      ctx.db.get(loan.toolId),
+    const [recipient, other] = await Promise.all([
       ctx.db.get(toLender ? loan.lenderId : loan.borrowerId),
       ctx.db.get(toLender ? loan.borrowerId : loan.lenderId),
     ]);
@@ -43,7 +44,7 @@ export const payloadFor = internalQuery({
       occurredAt: new Date().toISOString(),
       recipient: { name: recipient.name, email: recipient.email },
       otherPartyName: other?.name ?? "A neighbor",
-      toolName: tool?.name ?? "a tool",
+      toolName,
       startDate: loan.startDate,
       endDate: loan.endDate,
     };
@@ -58,8 +59,8 @@ const EMAIL_LABELS: Record<LoanEvent, string> = {
 };
 
 export const deliver = internalAction({
-  args: { loanId: v.id("loans"), event: loanEventValidator, attempt: v.number() },
-  handler: async (ctx, { loanId, event, attempt }) => {
+  args: { loanId: v.id("loans"), event: loanEventValidator, toolName: v.string(), attempt: v.number() },
+  handler: async (ctx, { loanId, event, toolName, attempt }) => {
     const idempotencyKey = `notify:${event}:${loanId}`;
     const log = (status: "sent" | "failed", summary: string) =>
       ctx.runMutation(internal.automation.record, {
@@ -76,7 +77,7 @@ export const deliver = internalAction({
       await log("failed", "Notification skipped: n8n is not configured");
       return;
     }
-    const payload = await ctx.runQuery(internal.notifications.payloadFor, { loanId, event });
+    const payload = await ctx.runQuery(internal.notifications.payloadFor, { loanId, event, toolName });
     if (!payload) {
       await log("failed", "Notification skipped: recipient has no email");
       return;
@@ -106,6 +107,7 @@ export const deliver = internalAction({
       await ctx.scheduler.runAfter(RETRY_DELAYS_MS[next], internal.notifications.deliver, {
         loanId,
         event,
+        toolName,
         attempt: next,
       });
       return;

@@ -241,7 +241,7 @@ What I would change before real users:
 ## Testing
 
 ```bash
-npm test            # 50 Convex tests (convex-test + Vitest, edge runtime)
+npm test            # 51 Convex tests (convex-test + Vitest, edge runtime)
 npm run typecheck
 npm run lint
 npm run build

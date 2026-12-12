@@ -93,6 +93,16 @@ describe("loan event notifications to n8n", () => {
     expect(approved).toMatchObject({ recipient: { name: "bo", email: "bo@example.com" }, otherPartyName: "lena" });
   });
 
+  it("names the tool in the decline email even when the listing was removed", async () => {
+    const calls = mockFetch(200);
+    const { t, lender, loanId } = await requestDrill();
+    const toolId = (await t.run((ctx) => ctx.db.get(loanId)))!.toolId;
+    await lender.as.mutation(api.tools.remove, { toolId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const declined = calls.map((c) => JSON.parse(c.init.body as string)).find((p) => p.event === "loan.declined");
+    expect(declined).toMatchObject({ toolName: drill.name, recipient: { name: "bo" } });
+  });
+
   it("retries failed deliveries and records a single failure after the last attempt", async () => {
     const calls = mockFetch(500);
     const { t } = await requestDrill();
