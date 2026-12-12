@@ -21,14 +21,27 @@ A neighborhood tool-lending board. Neighbors list tools, request to borrow them 
 
 ```mermaid
 flowchart LR
-    Browser["Browser<br/>Next.js App Router"] -- "sign in" --> Clerk
-    Clerk -- "session JWT<br/>(role, name, email)" --> Browser
-    Browser -- "queries / mutations<br/>(JWT on every call)" --> Convex
-    Convex -- "verifies JWT via<br/>Clerk JWKS" --> Clerk
-    Convex -- "POST /webhook/lendloop-loan-events<br/>HMAC signed, retried" --> n8n
-    n8n -- "GET /api/n8n/overdue-loans<br/>POST /api/n8n/reminder-status<br/>HMAC signed" --> Convex
-    n8n -- "SMTP" --> Mailpit["Mailpit (dev inbox)"]
+    B["Browser<br/>Next.js"]
+    K["Clerk"]
+    C["Convex"]
+    N["n8n"]
+    M["Mailpit"]
+    B -- "1" --> K
+    B -- "2" --> C
+    C -- "3" --> K
+    C -- "4" --> N
+    N -- "5" --> C
+    N -- "6" --> M
 ```
+
+| # | From → To | What happens |
+| --- | --- | --- |
+| 1 | Browser → Clerk | Sign in; Clerk issues a session JWT with `role`, `name`, `email` claims |
+| 2 | Browser → Convex | Live queries and mutations, JWT attached to every call |
+| 3 | Convex → Clerk | Convex verifies the JWT against Clerk's JWKS |
+| 4 | Convex → n8n | `POST /webhook/lendloop-loan-events`, HMAC-signed, retried with back-off |
+| 5 | n8n → Convex | `GET /api/n8n/overdue-loans` and `POST /api/n8n/reminder-status`, HMAC-signed |
+| 6 | n8n → Mailpit | Emails over SMTP (dev inbox) |
 
 - **Next.js** renders the UI. Dashboard routes are protected with `auth.protect()` in `src/app/dashboard/layout.tsx`; every view subscribes to Convex queries, so changes appear live.
 - **Clerk** issues the session token. Its custom claims (`role`, `name`, `email`) are the only source of a user's role.
