@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { appError, isAdmin, requireAdmin, requireUser } from "./lib/auth";
 import { rangesOverlap, validateLoanRange } from "./lib/dates";
+import { scheduleLoanEvent } from "./notifications";
 
 const LIST_LIMIT = 100;
 const LOGS_PER_LOAN = 3;
@@ -75,7 +76,7 @@ export const requestBorrow = mutation({
       throw appError("CONFLICT", "The tool is already booked for some of those dates.");
     }
 
-    return await ctx.db.insert("loans", {
+    const loanId = await ctx.db.insert("loans", {
       toolId,
       lenderId: tool.ownerId,
       borrowerId: me._id,
@@ -83,6 +84,8 @@ export const requestBorrow = mutation({
       endDate,
       status: "pending",
     });
+    await scheduleLoanEvent(ctx, loanId, "loan.requested");
+    return loanId;
   },
 });
 
@@ -98,6 +101,7 @@ export const approveLoan = mutation({
     if (!tool.isAvailable) throw appError("CONFLICT", "This tool is currently lent out. Mark it returned first.");
     await ctx.db.patch(loanId, { status: "approved" });
     await ctx.db.patch(tool._id, { isAvailable: false });
+    await scheduleLoanEvent(ctx, loanId, "loan.approved");
   },
 });
 
@@ -109,6 +113,7 @@ export const declineLoan = mutation({
     requireLender(me, loan);
     requireStatus(loan, "pending");
     await ctx.db.patch(loanId, { status: "declined" });
+    await scheduleLoanEvent(ctx, loanId, "loan.declined");
   },
 });
 
@@ -121,6 +126,7 @@ export const markReturned = mutation({
     requireStatus(loan, "approved");
     await ctx.db.patch(loanId, { status: "returned", returnedAt: Date.now() });
     await setToolAvailability(ctx, loan.toolId, true);
+    await scheduleLoanEvent(ctx, loanId, "loan.returned");
   },
 });
 
