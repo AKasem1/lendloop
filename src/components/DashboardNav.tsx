@@ -20,6 +20,7 @@ export function DashboardNav() {
     { href: "/dashboard/listings", label: "My Listings" },
     { href: "/dashboard/requests", label: withCount("My Requests", counts?.myRequests) },
     { href: "/dashboard/incoming", label: withCount("Incoming Requests", counts?.incoming) },
+    ...(me?.role === "admin" ? [{ href: "/dashboard/admin", label: "Admin Panel" }] : []),
   ];
   const [open, setOpen] = useState(false);
 

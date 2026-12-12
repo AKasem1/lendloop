@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { appError, isAdmin, requireUser } from "./lib/auth";
+import { appError, isAdmin, requireAdmin, requireUser } from "./lib/auth";
 import { rangesOverlap, validateLoanRange } from "./lib/dates";
 
 const LIST_LIMIT = 100;
@@ -169,5 +169,32 @@ export const counts = query({
     ]);
     const pending = (loans: Doc<"loans">[]) => loans.filter((loan) => loan.status === "pending").length;
     return { myRequests: pending(mine), incoming: pending(incoming) };
+  },
+});
+
+export const listAllAdmin = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const loans = await ctx.db.query("loans").order("desc").take(LIST_LIMIT);
+    return await Promise.all(
+      loans.map(async (loan) => {
+        const [tool, lender, borrower] = await Promise.all([
+          ctx.db.get(loan.toolId),
+          ctx.db.get(loan.lenderId),
+          ctx.db.get(loan.borrowerId),
+        ]);
+        return {
+          _id: loan._id,
+          status: loan.status,
+          startDate: loan.startDate,
+          endDate: loan.endDate,
+          toolName: tool?.name ?? "Removed tool",
+          toolCategory: tool?.category ?? "other",
+          lenderName: lender?.name ?? "Former neighbor",
+          borrowerName: borrower?.name ?? "Former neighbor",
+        };
+      }),
+    );
   },
 });
