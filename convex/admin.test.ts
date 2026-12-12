@@ -55,4 +55,33 @@ describe("admin-only functions", () => {
     expect(feed[1]).toMatchObject({ toolName: drill.name, summary: "Notification failed after 4 attempts" });
     await expect(borrower.as.query(api.automation.recentAdmin, {})).rejects.toThrow(/admins only/i);
   });
+
+  it("keeps lender tool counts in sync with create and remove", async () => {
+    const { admin, lender } = await world();
+    const second = await lender.as.mutation(api.tools.create, { ...drill, name: "Tent", category: "camping" });
+    const count = async () => (await admin.as.query(api.users.listLendersAdmin, {})).find((l) => l.name === "lena")?.toolCount;
+    expect(await count()).toBe(2);
+    await lender.as.mutation(api.tools.remove, { toolId: second });
+    expect(await count()).toBe(1);
+  });
+
+  it("finds lenders beyond the newest 200 users", async () => {
+    const { t, admin } = await world();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 205; i++) {
+        await ctx.db.insert("users", { clerkId: `filler_${i}`, name: `filler ${i}`, role: "user", isTrustedLender: false, toolCount: 0 });
+      }
+    });
+    const names = (await admin.as.query(api.users.listLendersAdmin, {})).map((l) => l.name);
+    expect(names).toContain("lena");
+    expect(names).not.toContain("filler 0");
+  });
+
+  it("backfills tool counts for users created before the counter existed", async () => {
+    const { t, admin, lender } = await world();
+    await t.run((ctx) => ctx.db.patch(lender.userId, { toolCount: undefined }));
+    await t.mutation(internal.users.backfillToolCounts, {});
+    const lena = (await admin.as.query(api.users.listLendersAdmin, {})).find((l) => l.name === "lena");
+    expect(lena).toMatchObject({ toolCount: 1 });
+  });
 });

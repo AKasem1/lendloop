@@ -18,7 +18,12 @@ export default defineSchema({
     // Mirror of Clerk JWT role claim; the token stays authoritative.
     role: roleValidator,
     isTrustedLender: v.boolean(),
-  }).index("by_clerkId", ["clerkId"]),
+    // Denormalized listing count, kept in step by tools.create/remove; optional until backfilled.
+    toolCount: v.optional(v.number()),
+  })
+    .index("by_clerkId", ["clerkId"])
+    .index("by_toolCount", ["toolCount"])
+    .index("by_trusted", ["isTrustedLender"]),
 
   tools: defineTable({
     ownerId: v.id("users"),

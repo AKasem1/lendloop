@@ -50,6 +50,12 @@ export async function requireAdmin(ctx: Ctx): Promise<Doc<"users">> {
   return user;
 }
 
+// Same-transaction counter update, so it can't drift from the tools table.
+export async function adjustToolCount(ctx: MutationCtx, userId: Doc<"users">["_id"], delta: 1 | -1) {
+  const user = await ctx.db.get(userId);
+  if (user) await ctx.db.patch(userId, { toolCount: Math.max(0, (user.toolCount ?? 0) + delta) });
+}
+
 export function isAdmin(user: Doc<"users">): boolean {
   return user.role === "admin";
 }

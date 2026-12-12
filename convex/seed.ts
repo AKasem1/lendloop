@@ -1,4 +1,5 @@
 import { internalMutation } from "./_generated/server";
+import { adjustToolCount } from "./lib/auth";
 import { emitLoanEvent } from "./notifications";
 import type { Category, Condition } from "./lib/validators";
 
@@ -26,7 +27,10 @@ export const demo = internalMutation({
       (await ctx.db.query("tools").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).collect()).map((t) => t.name),
     );
     const missing = DEMO_TOOLS.filter((tool) => !names.has(tool.name));
-    for (const tool of missing) await ctx.db.insert("tools", { ...tool, ownerId, isAvailable: true });
+    for (const tool of missing) {
+      await ctx.db.insert("tools", { ...tool, ownerId, isAvailable: true });
+      await adjustToolCount(ctx, ownerId, 1);
+    }
     return `seeded ${missing.length} tools`;
   },
 });

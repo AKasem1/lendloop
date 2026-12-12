@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { appError, isAdmin, requireUser } from "./lib/auth";
+import { adjustToolCount, appError, isAdmin, requireUser } from "./lib/auth";
 import { categoryValidator, conditionValidator } from "./lib/validators";
 import { emitLoanEvent } from "./notifications";
 
@@ -114,12 +114,14 @@ export const create = mutation({
   args: toolFields,
   handler: async (ctx, args) => {
     const me = await requireUser(ctx);
-    return await ctx.db.insert("tools", {
+    const toolId = await ctx.db.insert("tools", {
       ...args,
       ...cleanToolInput(args),
       ownerId: me._id,
       isAvailable: true,
     });
+    await adjustToolCount(ctx, me._id, 1);
+    return toolId;
   },
 });
 
@@ -156,5 +158,6 @@ export const remove = mutation({
       await emitLoanEvent(ctx, loan._id, "loan.declined");
     }
     await ctx.db.delete(toolId);
+    await adjustToolCount(ctx, tool.ownerId, -1);
   },
 });

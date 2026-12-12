@@ -39,7 +39,7 @@ flowchart LR
 
 | Table | Purpose |
 | --- | --- |
-| `users` | Mirror of the Clerk user (name, email, role, `isTrustedLender`) |
+| `users` | Mirror of the Clerk user (name, email, role, `isTrustedLender`, denormalized `toolCount`) |
 | `tools` | Listings: name, category, condition, description, `isAvailable` |
 | `loans` | Borrow requests: tool, lender, borrower, `startDate`/`endDate` (`YYYY-MM-DD`), status `pending → approved/declined → returned` |
 | `automationLogs` | One row per n8n delivery, unique by `idempotencyKey`, shown on loan cards and the admin feed |
@@ -159,6 +159,8 @@ npx convex run seed:demoRequests    # Demo Neighbor requests every other availab
 npx convex run seed:backdateLoan    # makes the newest approved loan 3 days overdue
 ```
 
+Upgrading a deployment that has tools from before the `toolCount` field? Run `npx convex run users:backfillToolCounts` once (it is safe to repeat).
+
 To see an overdue reminder end to end: approve a request, run `seed:backdateLoan`, then open **LendLoop · 02 Overdue reminders** in n8n and click **Execute workflow**. Check Mailpit and the loan card ("Overdue reminder sent").
 
 ## Environment variables
@@ -241,7 +243,7 @@ What I would change before real users:
 ## Testing
 
 ```bash
-npm test            # 51 Convex tests (convex-test + Vitest, edge runtime)
+npm test            # 54 Convex tests (convex-test + Vitest, edge runtime)
 npm run typecheck
 npm run lint
 npm run build
