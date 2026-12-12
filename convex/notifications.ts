@@ -2,6 +2,7 @@ import { v, type Infer } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalQuery, type MutationCtx } from "./_generated/server";
+import { addInboxNotification } from "./inbox";
 import { signRequest } from "./lib/hmac";
 
 export const loanEventValidator = v.union(
@@ -15,7 +16,11 @@ export type LoanEvent = Infer<typeof loanEventValidator>;
 // Delay before each attempt; the last entry is the final try.
 const RETRY_DELAYS_MS = [0, 10_000, 60_000, 300_000];
 
-export async function scheduleLoanEvent(ctx: MutationCtx, loanId: Id<"loans">, event: LoanEvent) {
+// One entry point per loan event: in-app notification now, email via n8n once the transaction commits.
+export async function emitLoanEvent(ctx: MutationCtx, loanId: Id<"loans">, event: LoanEvent) {
+  const loan = await ctx.db.get(loanId);
+  if (!loan) return;
+  await addInboxNotification(ctx, loan, event.replace("loan.", "") as "requested" | "approved" | "declined" | "returned");
   await ctx.scheduler.runAfter(0, internal.notifications.deliver, { loanId, event, attempt: 0 });
 }
 

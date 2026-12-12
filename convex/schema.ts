@@ -5,6 +5,7 @@ import {
   automationStatusValidator,
   categoryValidator,
   conditionValidator,
+  inboxKindValidator,
   loanStatusValidator,
   roleValidator,
 } from "./lib/validators";
@@ -56,4 +57,16 @@ export default defineSchema({
   })
     .index("by_idempotency_key", ["idempotencyKey"])
     .index("by_loan", ["loanId"]),
+
+  // In-app notifications; names are snapshots so the feed survives deleted tools.
+  notifications: defineTable({
+    userId: v.id("users"),
+    loanId: v.id("loans"),
+    kind: inboxKindValidator,
+    toolName: v.string(),
+    actorName: v.string(),
+    read: v.boolean(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_read", ["userId", "read"]),
 });

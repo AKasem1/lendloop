@@ -1,4 +1,5 @@
 import { internalMutation } from "./_generated/server";
+import { emitLoanEvent } from "./notifications";
 import type { Category, Condition } from "./lib/validators";
 
 const DEMO_TOOLS: { name: string; category: Category; condition: Condition; description: string }[] = [
@@ -51,7 +52,7 @@ export const demoRequests = internalMutation({
         .withIndex("by_tool_status", (q) => q.eq("toolId", tool._id).eq("status", "pending"))
         .take(100);
       if (existing.some((loan) => loan.borrowerId === demo._id)) continue;
-      await ctx.db.insert("loans", {
+      const loanId = await ctx.db.insert("loans", {
         toolId: tool._id,
         lenderId: tool.ownerId,
         borrowerId: demo._id,
@@ -59,6 +60,7 @@ export const demoRequests = internalMutation({
         endDate: end,
         status: "pending",
       });
+      await emitLoanEvent(ctx, loanId, "loan.requested");
       created++;
     }
     return `created ${created} requests`;

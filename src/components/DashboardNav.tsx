@@ -2,12 +2,13 @@
 
 import { UserButton } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
-import { Bell, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { api } from "../../convex/_generated/api";
 import { Logo } from "@/components/Logo";
+import { NotificationBell } from "@/components/NotificationBell";
 
 
 export function DashboardNav() {
@@ -29,14 +30,7 @@ export function DashboardNav() {
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
         <Logo />
         <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard/incoming"
-            className="relative rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100"
-            aria-label={counts?.incoming ? `${counts.incoming} pending incoming requests` : "Incoming requests"}
-          >
-            <Bell className="h-5 w-5" />
-            {!!counts?.incoming && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-sun-500" />}
-          </Link>
+          <NotificationBell />
           <span className="hidden text-sm font-medium sm:inline">{me?.name}</span>
           <UserButton />
           <button

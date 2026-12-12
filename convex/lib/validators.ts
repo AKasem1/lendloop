@@ -37,3 +37,12 @@ export const automationStatusValidator = v.union(
   v.literal("sent"),
   v.literal("failed"),
 );
+
+export const inboxKindValidator = v.union(
+  v.literal("requested"),
+  v.literal("approved"),
+  v.literal("declined"),
+  v.literal("returned"),
+  v.literal("overdue"),
+);
+export type InboxKind = Infer<typeof inboxKindValidator>;

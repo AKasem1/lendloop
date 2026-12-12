@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { appError, isAdmin, requireUser } from "./lib/auth";
 import { categoryValidator, conditionValidator } from "./lib/validators";
-import { scheduleLoanEvent } from "./notifications";
+import { emitLoanEvent } from "./notifications";
 
 const PUBLIC_LIMIT = 100;
 const LIST_LIMIT = 200;
@@ -153,7 +153,7 @@ export const remove = mutation({
       .take(LIST_LIMIT);
     for (const loan of pending) {
       await ctx.db.patch(loan._id, { status: "declined" });
-      await scheduleLoanEvent(ctx, loan._id, "loan.declined");
+      await emitLoanEvent(ctx, loan._id, "loan.declined");
     }
     await ctx.db.delete(toolId);
   },

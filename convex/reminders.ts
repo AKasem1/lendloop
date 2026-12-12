@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { recordAutomation, recordResultValidator } from "./automation";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { addInboxNotification } from "./inbox";
 import { daysBetween } from "./lib/dates";
 
 const BATCH_LIMIT = 100;
@@ -44,10 +45,12 @@ export const recordFromN8n = internalMutation({
   returns: v.union(v.object({ result: recordResultValidator }), v.object({ error: v.string() })),
   handler: async (ctx, { loanId, idempotencyKey, status }) => {
     const id = ctx.db.normalizeId("loans", loanId);
-    if (!id || !(await ctx.db.get(id))) return { error: "unknown loan" };
+    if (!id) return { error: "unknown loan" };
     if (!new RegExp(`^overdue:${loanId}:\\d{4}-\\d{2}-\\d{2}$`).test(idempotencyKey)) {
       return { error: "idempotencyKey does not match loan" };
     }
+    const loan = await ctx.db.get(id);
+    if (!loan) return { error: "unknown loan" };
     const result = await recordAutomation(ctx, {
       loanId: id,
       eventType: "overdue_reminder",
@@ -55,6 +58,7 @@ export const recordFromN8n = internalMutation({
       idempotencyKey,
       summary: status === "sent" ? "Overdue reminder sent" : "Overdue reminder failed",
     });
+    if (status === "sent" && result !== "duplicate_ignored") await addInboxNotification(ctx, loan, "overdue");
     return { result };
   },
 });
