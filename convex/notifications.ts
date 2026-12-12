@@ -50,6 +50,13 @@ export const payloadFor = internalQuery({
   },
 });
 
+const EMAIL_LABELS: Record<LoanEvent, string> = {
+  "loan.requested": "Request email",
+  "loan.approved": "Approval email",
+  "loan.declined": "Decline email",
+  "loan.returned": "Return email",
+};
+
 export const deliver = internalAction({
   args: { loanId: v.id("loans"), event: loanEventValidator, attempt: v.number() },
   handler: async (ctx, { loanId, event, attempt }) => {
@@ -85,7 +92,7 @@ export const deliver = internalAction({
         body,
       });
       if (response.ok) {
-        await log("sent", "Notification sent via n8n");
+        await log("sent", `${EMAIL_LABELS[event]} sent to ${event === "loan.requested" ? "lender" : "borrower"}`);
         return;
       }
       error = `HTTP ${response.status}`;
@@ -104,6 +111,6 @@ export const deliver = internalAction({
       return;
     }
     console.error(`n8n delivery ${idempotencyKey} failed after ${next} attempts: ${error}`);
-    await log("failed", `Notification failed after ${next} attempts`);
+    await log("failed", `${EMAIL_LABELS[event]} failed after ${next} attempts`);
   },
 });

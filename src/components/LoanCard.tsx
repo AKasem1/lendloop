@@ -1,11 +1,11 @@
 "use client";
 
-import { Zap } from "lucide-react";
+import { AlertTriangle, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Category, LoanStatus } from "../../convex/lib/validators";
 import { ToolImage } from "@/components/ToolImage";
 import { Badge } from "@/components/ui";
-import { formatRange, timeAgo } from "@/lib/format";
+import { formatRange, isOverdue, timeAgo } from "@/lib/format";
 
 export type LoanView = {
   _id: string;
@@ -37,20 +37,29 @@ export function LoanCard({ loan, partyLabel, children }: { loan: LoanView; party
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-medium text-charcoal-800">{loan.toolName}</h2>
             <Badge tone={status.tone}>{status.label}</Badge>
+            {isOverdue(loan.status, loan.endDate) && <Badge tone="red">Overdue</Badge>}
           </div>
           <p className="text-sm text-zinc-500">
             {partyLabel} {loan.otherPartyName}
           </p>
           <p className="text-sm text-zinc-500">{formatRange(loan.startDate, loan.endDate)}</p>
           {loan.automation.map((log) => (
-            <p key={log.createdAt} className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
-              <Zap className="h-3.5 w-3.5 text-sun-500" aria-hidden />
-              {log.summary} · {timeAgo(log.createdAt)}
-            </p>
+            <AutomationLine key={`${log.eventType}-${log.createdAt}`} {...log} />
           ))}
         </div>
       </div>
       {children && <div className="sm:w-56">{children}</div>}
     </li>
+  );
+}
+
+export function AutomationLine({ status, summary, createdAt }: { status: string; summary: string; createdAt: number }) {
+  const failed = status === "failed";
+  const Icon = failed ? AlertTriangle : Zap;
+  return (
+    <p className={`mt-1 flex items-center gap-1 text-xs ${failed ? "text-red-600" : "text-zinc-500"}`}>
+      <Icon className={`h-3.5 w-3.5 ${failed ? "text-red-500" : "text-sun-500"}`} aria-hidden />
+      {summary} · {timeAgo(createdAt)}
+    </p>
   );
 }

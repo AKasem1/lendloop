@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { drill, setup, signUp } from "./test.helpers";
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -37,5 +37,22 @@ describe("admin-only functions", () => {
     const lenders = await admin.as.query(api.users.listLendersAdmin, {});
     expect(lenders.find((l) => l.name === "lena")).toMatchObject({ isTrustedLender: true, toolCount: 1 });
     expect((await borrower.as.query(api.tools.listAll, {}))[0]).toMatchObject({ ownerTrusted: true });
+  });
+
+  it("shows admins a recent automation feed, newest first, and hides it from users", async () => {
+    const { t, admin, borrower } = await world();
+    const [loan] = await admin.as.query(api.loans.listAllAdmin, {});
+    await t.mutation(internal.automation.record, {
+      loanId: loan._id, eventType: "request_notification", status: "failed",
+      idempotencyKey: `notify:loan.requested:${loan._id}`, summary: "Notification failed after 4 attempts",
+    });
+    await t.mutation(internal.automation.record, {
+      loanId: loan._id, eventType: "overdue_reminder", status: "sent",
+      idempotencyKey: `overdue:${loan._id}:${day(0)}`, summary: "Overdue reminder sent",
+    });
+    const feed = await admin.as.query(api.automation.recentAdmin, {});
+    expect(feed.map((f) => f.status)).toEqual(["sent", "failed"]);
+    expect(feed[1]).toMatchObject({ toolName: drill.name, summary: "Notification failed after 4 attempts" });
+    await expect(borrower.as.query(api.automation.recentAdmin, {})).rejects.toThrow(/admins only/i);
   });
 });

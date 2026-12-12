@@ -9,7 +9,7 @@ import type { LoanStatus } from "../../../../convex/lib/validators";
 import { LoanActions } from "@/components/LoanActions";
 import { Badge, Button, EmptyState, ListSkeleton, PageHeader } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
-import { formatRange } from "@/lib/format";
+import { formatRange, isOverdue, timeAgo } from "@/lib/format";
 import { CATEGORY_LABELS } from "@/lib/labels";
 
 const STATUS_TONE: Record<LoanStatus, "sun" | "leaf" | "red" | "zinc"> = {
@@ -28,6 +28,7 @@ export function AdminView() {
       <PageHeader title="Admin Panel" description="Oversee every loan, listing and lender in the neighborhood." />
       <div className="grid gap-8">
         <AllLoans />
+        <AutomationFeed />
         <div className="grid gap-8 lg:grid-cols-2">
           <Lenders />
           <Listings />
@@ -74,7 +75,10 @@ function AllLoans() {
                   <td className="px-4 py-3">{loan.borrowerName}</td>
                   <td className="whitespace-nowrap px-4 py-3">{formatRange(loan.startDate, loan.endDate)}</td>
                   <td className="px-4 py-3">
-                    <Badge tone={STATUS_TONE[loan.status]}>{loan.status}</Badge>
+                    <span className="flex flex-wrap gap-1">
+                      <Badge tone={STATUS_TONE[loan.status]}>{loan.status}</Badge>
+                      {isOverdue(loan.status, loan.endDate) && <Badge tone="red">overdue</Badge>}
+                    </span>
                   </td>
                   <td className="w-44 px-4 py-2">
                     {loan.status === "approved" && <LoanActions loanId={loan._id} status={loan.status} />}
@@ -84,6 +88,39 @@ function AllLoans() {
             </tbody>
           </table>
         </div>
+      )}
+    </Section>
+  );
+}
+
+const EVENT_LABELS = { request_notification: "Request notification", overdue_reminder: "Overdue reminder" };
+
+function AutomationFeed() {
+  const feed = useQuery(api.automation.recentAdmin, {});
+  const failed = feed?.filter((f) => f.status === "failed").length ?? 0;
+  return (
+    <Section title={`Automation activity (n8n)${failed ? ` · ${failed} failed` : ""}`}>
+      {feed === undefined ? (
+        <p className="p-4 text-sm text-zinc-500">Loading…</p>
+      ) : feed.length === 0 ? (
+        <p className="p-4 text-sm text-zinc-500">No automation runs yet.</p>
+      ) : (
+        <ul className="max-h-80 divide-y divide-zinc-100 overflow-y-auto">
+          {feed.map((run) => (
+            <li key={run._id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <div className="min-w-0">
+                <p className="truncate">
+                  <span className="font-medium">{EVENT_LABELS[run.eventType]}</span>
+                  <span className="text-zinc-500"> · {run.toolName}</span>
+                </p>
+                <p className="truncate text-xs text-zinc-500">
+                  {run.summary} · {timeAgo(run.createdAt)}
+                </p>
+              </div>
+              <Badge tone={run.status === "sent" ? "leaf" : "red"}>{run.status}</Badge>
+            </li>
+          ))}
+        </ul>
       )}
     </Section>
   );

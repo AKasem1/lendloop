@@ -1,5 +1,6 @@
 import { v, type Infer } from "convex/values";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, query, type MutationCtx } from "./_generated/server";
+import { requireAdmin } from "./lib/auth";
 import { automationEventValidator } from "./lib/validators";
 
 const recordArgs = {
@@ -37,4 +38,27 @@ export const record = internalMutation({
   args: recordArgs,
   returns: recordResultValidator,
   handler: recordAutomation,
+});
+
+// Admin feed of the latest automation runs across all loans.
+export const recentAdmin = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const logs = await ctx.db.query("automationLogs").order("desc").take(25);
+    return await Promise.all(
+      logs.map(async (log) => {
+        const loan = await ctx.db.get(log.loanId);
+        const tool = loan && (await ctx.db.get(loan.toolId));
+        return {
+          _id: log._id,
+          eventType: log.eventType,
+          status: log.status,
+          summary: log.summary,
+          createdAt: log.createdAt,
+          toolName: tool?.name ?? "Removed tool",
+        };
+      }),
+    );
+  },
 });

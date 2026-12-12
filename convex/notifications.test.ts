@@ -75,7 +75,12 @@ describe("loan event notifications to n8n", () => {
     expect(Object.keys(payload.recipient).sort()).toEqual(["email", "name"]);
 
     expect(await logs(t)).toMatchObject([
-      { eventType: "request_notification", status: "sent", idempotencyKey: expect.stringMatching(/^notify:loan\.requested:/) },
+      {
+        eventType: "request_notification",
+        status: "sent",
+        summary: "Request email sent to lender",
+        idempotencyKey: expect.stringMatching(/^notify:loan\.requested:/),
+      },
     ]);
   });
 
@@ -93,7 +98,7 @@ describe("loan event notifications to n8n", () => {
     const { t } = await requestDrill();
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(calls).toHaveLength(4);
-    expect(await logs(t)).toMatchObject([{ status: "failed" }]);
+    expect(await logs(t)).toMatchObject([{ status: "failed", summary: "Request email failed after 4 attempts" }]);
   });
 
   it("succeeds after a transient failure without duplicating the log", async () => {

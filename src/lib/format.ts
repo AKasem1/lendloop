@@ -31,3 +31,8 @@ export function timeAgo(timestamp: number, now = Date.now()): string {
   }
   return "just now";
 }
+
+// Matches Convex's overdue rule: approved and past its end date in UTC.
+export function isOverdue(status: string, endDate: string): boolean {
+  return status === "approved" && endDate < new Date().toISOString().slice(0, 10);
+}
