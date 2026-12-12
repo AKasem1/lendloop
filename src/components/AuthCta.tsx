@@ -2,26 +2,30 @@
 
 import { SignInButton } from "@clerk/nextjs";
 import { AuthLoading, Authenticated, Unauthenticated } from "convex/react";
+import { LogIn } from "lucide-react";
 import Link from "next/link";
 
-const buttonClass =
-  "inline-flex h-11 items-center rounded-full bg-emerald-700 px-6 text-sm font-medium text-white transition hover:bg-emerald-800";
+const primary =
+  "inline-flex h-11 items-center gap-2 rounded-md bg-leaf-500 px-5 text-base font-medium text-white shadow-sm transition hover:bg-leaf-600";
 
 export function AuthCta() {
   return (
     <>
       <Unauthenticated>
         <SignInButton mode="redirect" forceRedirectUrl="/dashboard">
-          <button className={buttonClass}>Sign in to lend or borrow</button>
+          <button className={primary}>
+            <LogIn className="h-4 w-4" aria-hidden />
+            Sign in to lend or borrow
+          </button>
         </SignInButton>
       </Unauthenticated>
       <Authenticated>
-        <Link href="/dashboard" className={buttonClass}>
+        <Link href="/dashboard" className={primary}>
           Go to dashboard
         </Link>
       </Authenticated>
       <AuthLoading>
-        <span className={`${buttonClass} opacity-50`}>Loading…</span>
+        <span className={`${primary} opacity-60`}>Loading…</span>
       </AuthLoading>
     </>
   );

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-zinc-50 font-sans text-zinc-900">
+      <body className="min-h-full flex flex-col bg-cream-50 font-sans text-charcoal-800">
         <ClerkProvider signInUrl="/sign-in" signInFallbackRedirectUrl="/dashboard" signUpFallbackRedirectUrl="/dashboard">
           <ConvexClientProvider>{children}</ConvexClientProvider>
         </ClerkProvider>

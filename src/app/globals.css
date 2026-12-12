@@ -5,6 +5,21 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Palette from the LendLoop design: forest, emerald, amber, mint, cream, charcoal. */
+@theme {
+  --color-forest-50: #eef5ef;
+  --color-forest-700: #1f5130;
+  --color-forest-800: #1a4428;
+  --color-forest-900: #143620;
+  --color-leaf-500: #2bb383;
+  --color-leaf-600: #23996f;
+  --color-sun-400: #f5b52e;
+  --color-sun-500: #f2a516;
+  --color-mint-50: #e9f4ee;
+  --color-cream-50: #f8f6f0;
+  --color-charcoal-800: #333333;
+}
+
 :root {
   color-scheme: light;
 }

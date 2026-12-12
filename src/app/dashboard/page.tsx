@@ -1,18 +1,8 @@
-"use client";
+import { AllToolsView } from "./AllToolsView";
 
-import { UserButton } from "@clerk/nextjs";
-import { useQuery } from "convex/react";
-import { api } from "../../../convex/_generated/api";
+// Auth-gated, client-rendered page: nothing to validate for instant navigation.
+export const instant = false;
 
-export default function DashboardPage() {
-  const me = useQuery(api.users.me, {});
-  return (
-    <main className="mx-auto w-full max-w-5xl p-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Welcome, {me?.name}</h1>
-        <UserButton />
-      </div>
-      <p className="mt-2 text-sm text-zinc-500">Role: {me?.role}</p>
-    </main>
-  );
+export default function Page() {
+  return <AllToolsView />;
 }

@@ -1,8 +1,8 @@
 import type { Category, Condition } from "../../convex/lib/validators";
 
 export const CATEGORY_LABELS: Record<Category, string> = {
-  power_tools: "Power tools",
-  hand_tools: "Hand tools",
+  power_tools: "Power Tools",
+  hand_tools: "Hand Tools",
   garden: "Garden",
   kitchen: "Kitchen",
   camping: "Camping",

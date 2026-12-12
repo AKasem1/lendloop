@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { Suspense, type ReactNode } from "react";
+import { DashboardNav } from "@/components/DashboardNav";
 import { UserSync } from "@/components/UserSync";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
@@ -12,5 +13,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
 async function Protected({ children }: { children: ReactNode }) {
   await auth.protect();
-  return <UserSync>{children}</UserSync>;
+  return (
+    <UserSync>
+      <DashboardNav />
+      <main className="mx-auto w-full max-w-6xl px-6 py-8">{children}</main>
+    </UserSync>
+  );
 }
