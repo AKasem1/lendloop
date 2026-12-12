@@ -1,0 +1,94 @@
+{
+  "id": "LLErrorHandler01",
+  "name": "LendLoop · 03 Error handler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a7585c22-5138-599a-a761-4412a1852faa",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0966d6b5-18e2-53ee-8752-9e17fe532b32",
+      "name": "Format alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Turns n8n's error context into a short alert; contains no payload data, only run metadata.\nconst { execution = {}, workflow = {} } = $json;\nconst failedNode = execution.lastNodeExecuted || execution.error?.node?.name || 'unknown';\nconst message = execution.error?.message || 'Unknown error';\nreturn [{\n  json: {\n    to: $env.LENDLOOP_ALERT_EMAIL || 'ops@lendloop.local',\n    subject: `[LendLoop] Workflow failed: ${workflow.name || 'unknown workflow'}`,\n    text: [\n      `Workflow: ${workflow.name} (${workflow.id})`,\n      `Execution: ${execution.id ?? 'n/a'} (${execution.mode ?? 'n/a'})`,\n      `Failed node: ${failedNode}`,\n      `Error: ${message}`,\n      execution.url ? `Open: ${execution.url}` : '',\n    ].filter(Boolean).join('\\n'),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "798f5d74-d61b-59fa-9cc2-1d13505ce735",
+      "name": "Send alert email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.local>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "LLMailpitSmtp001",
+          "name": "Mailpit SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Format alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format alert": {
+      "main": [
+        [
+          {
+            "node": "Send alert email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "tags": []
+}
