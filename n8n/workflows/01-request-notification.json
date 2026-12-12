@@ -1,0 +1,224 @@
+{
+  "id": "LLRequestNotify1",
+  "name": "LendLoop · 01 Request notification",
+  "active": false,
+  "nodes": [
+    {
+      "id": "6c3eb542-3ddb-5cde-8051-9635ac45d782",
+      "name": "Loan event webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-loan-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "2143dc68-128c-5af0-982a-9a1b2831f898"
+    },
+    {
+      "id": "0c17b6fe-bc2c-5dcc-9438-ab64d45247e8",
+      "name": "Verify HMAC signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Verifies Convex's HMAC signature over `${timestamp}.POST.${path}.${rawBody}` (secret from $env, never stored here).\nconst crypto = require('crypto');\nconst PATH = '/webhook/lendloop-loan-events';\nconst MAX_SKEW_MS = 5 * 60 * 1000;\n\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '').replace(/^sha256=/, '');\n\nconst reject = (reason) => [{ json: { valid: false, reason } }];\nif (!secret) return reject('secret_not_configured');\nif (!/^\\d+$/.test(timestamp) || !/^[0-9a-f]{64}$/i.test(signature)) return reject('missing_headers');\nif (Math.abs(Date.now() - Number(timestamp) * 1000) > MAX_SKEW_MS) return reject('stale_timestamp');\n\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst expected = crypto.createHmac('sha256', secret).update(`${timestamp}.POST.${PATH}.${raw}`).digest();\nconst given = Buffer.from(signature, 'hex');\nif (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return reject('bad_signature');\n\nconst payload = JSON.parse(raw);\nreturn [{ json: { valid: true, ...payload } }];\n"
+      }
+    },
+    {
+      "id": "f9532af6-c8d7-53ed-9f1e-7615fa9fbd1f",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "valid-check",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "318b09af-0bbd-58d4-bbb4-b0cdee094d2d",
+      "name": "Compose email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Builds the email for one loan event from the minimal payload Convex sent.\nconst appUrl = $env.LENDLOOP_APP_URL || 'http://localhost:3000';\nconst p = $json;\nconst fmt = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });\nconst dates = p.startDate === p.endDate ? fmt(p.startDate) : `${fmt(p.startDate)} – ${fmt(p.endDate)}`;\n\nconst templates = {\n  'loan.requested': [\n    `New borrow request for your ${p.toolName}`,\n    `${p.otherPartyName} would like to borrow your ${p.toolName} (${dates}).\\n\\nApprove or decline it here: ${appUrl}/dashboard/incoming`,\n  ],\n  'loan.approved': [\n    `Approved: you can borrow the ${p.toolName}`,\n    `Good news! ${p.otherPartyName} approved your request for the ${p.toolName} (${dates}).\\n\\nArrange pickup with them and please return it on time.`,\n  ],\n  'loan.declined': [\n    `Your request for the ${p.toolName} was declined`,\n    `${p.otherPartyName} can't lend the ${p.toolName} for ${dates}. Browse other tools: ${appUrl}/dashboard`,\n  ],\n  'loan.returned': [\n    `Thanks for returning the ${p.toolName}`,\n    `${p.otherPartyName} marked the ${p.toolName} as returned. Thanks for being a great neighbor!`,\n  ],\n};\nconst template = templates[p.event];\nif (!template) throw new Error(`Unknown event type: ${p.event}`);\nconst [subject, body] = template;\n\nreturn {\n  json: {\n    eventId: p.eventId,\n    to: p.recipient.email,\n    subject,\n    text: `Hi ${p.recipient.name},\\n\\n${body}\\n\\n— LendLoop`,\n  },\n};\n"
+      }
+    },
+    {
+      "id": "f24370a0-ecfc-5659-8b88-7928653c7859",
+      "name": "Send notification email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.local>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "LLMailpitSmtp001",
+          "name": "Mailpit SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "d4a457e4-dcd2-5b65-8050-8e876a4133e8",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1200,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, eventId: $('Compose email').item.json.eventId }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "c155cb6a-873d-5c6d-b158-0e95cce6d2a4",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'unauthorized' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Loan event webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Compose email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose email": {
+      "main": [
+        [
+          {
+            "node": "Send notification email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send notification email": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LLErrorHandler01",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "tags": []
+}

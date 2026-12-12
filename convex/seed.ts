@@ -18,24 +18,17 @@ export const demo = internalMutation({
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", "seed_demo_neighbor"))
       .unique();
-    const ownerId =
-      existing?._id ??
-      (await ctx.db.insert("users", {
-        clerkId: "seed_demo_neighbor",
-        name: "Demo Neighbor",
-        role: "user",
-        isTrustedLender: true,
-      }));
-    const old = await ctx.db
-      .query("tools")
-      .withIndex("by_owner", (q) => q.eq("ownerId", ownerId))
-      .collect();
-    for (const tool of old) await ctx.db.delete(tool._id);
-    for (const tool of DEMO_TOOLS) await ctx.db.insert("tools", { ...tool, ownerId, isAvailable: true });
-    return `seeded ${DEMO_TOOLS.length} tools`;
+    const profile = { name: "Demo Neighbor", email: "demo@lendloop.local", role: "user" as const, isTrustedLender: true };
+    const ownerId = existing?._id ?? (await ctx.db.insert("users", { clerkId: "seed_demo_neighbor", ...profile }));
+    if (existing) await ctx.db.patch(existing._id, { email: profile.email });
+    const names = new Set(
+      (await ctx.db.query("tools").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).collect()).map((t) => t.name),
+    );
+    const missing = DEMO_TOOLS.filter((tool) => !names.has(tool.name));
+    for (const tool of missing) await ctx.db.insert("tools", { ...tool, ownerId, isAvailable: true });
+    return `seeded ${missing.length} tools`;
   },
 });
-
 // Dev-only: Demo Neighbor requests every other user's available tools, to exercise Incoming Requests.
 export const demoRequests = internalMutation({
   args: {},
@@ -69,5 +62,21 @@ export const demoRequests = internalMutation({
       created++;
     }
     return `created ${created} requests`;
+  },
+});
+
+// Dev-only: makes the newest approved loan overdue (ended 3 days ago) to demo the reminder workflow.
+export const backdateLoan = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const loan = await ctx.db
+      .query("loans")
+      .withIndex("by_status_endDate", (q) => q.eq("status", "approved"))
+      .order("desc")
+      .first();
+    if (!loan) return "no approved loan to backdate";
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    await ctx.db.patch(loan._id, { startDate: day(-6), endDate: day(-3) });
+    return `loan ${loan._id} now ended ${day(-3)}`;
   },
 });

@@ -12,7 +12,7 @@ services:
       - N8N_HOST=localhost
       - N8N_PORT=5678
       - N8N_PROTOCOL=http
-      - WEBHOOK_URL=${N8N_WEBHOOK_BASE_URL:-http://localhost:5678/}
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_BASE_URL:-http://localhost:5678/}
       # Code nodes need node:crypto for HMAC.
       - NODE_FUNCTION_ALLOW_BUILTIN=crypto
       # Code nodes read secrets via $env, so none live in workflow JSON.
@@ -21,11 +21,15 @@ services:
       - LENDLOOP_N8N_API_SECRET=${LENDLOOP_N8N_API_SECRET:?set LENDLOOP_N8N_API_SECRET in .env}
       - LENDLOOP_CONVEX_SITE_URL=${LENDLOOP_CONVEX_SITE_URL:?set LENDLOOP_CONVEX_SITE_URL in .env}
       - LENDLOOP_ALERT_EMAIL=${LENDLOOP_ALERT_EMAIL:-ops@lendloop.local}
+      - LENDLOOP_APP_URL=${LENDLOOP_APP_URL:-http://localhost:3000}
       - N8N_DIAGNOSTICS_ENABLED=false
       - N8N_PERSONALIZATION_ENABLED=false
     volumes:
       - n8n_data:/home/node/.n8n
       - ./n8n/workflows:/workflows:ro
+    # Lets n8n reach a Convex local backend running on the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - mailpit
 
